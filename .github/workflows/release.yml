@@ -207,6 +207,7 @@ jobs:
           name: source-archive
           path: release-assets
       - name: Publish Python distributions with trusted publishing
+        if: github.repository == 'hpnkv/symbian-platform'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
