@@ -508,6 +508,29 @@ def session(
         )
 
 
+def _run_attached(args, control: str) -> int:
+    """Uses the frontend at control instead of an owned emulator instance."""
+    from symbian.emulator.attached import Client, run
+
+    if args.gdb:
+        raise StatusError(
+            Code.UNIMPLEMENTED,
+            "Debug needs an owned emulator; unset the control setting",
+        )
+    if args.standalone:
+        Client(control).json("GET", "status")
+        return 0
+    project = args.project
+    if project is None or args.workspace:
+        raise StatusError(
+            Code.UNIMPLEMENTED, "Attached runs need a standalone project"
+        )
+    timeout = os.environ.get("SYMBIAN_ATTACHED_TIMEOUT")
+    result = run(project, control, timeout=float(timeout) if timeout else None)
+    print(json.dumps(result), file=sys.stderr, flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None, *, raise_errors: bool = False) -> int:
     """Launches Run or supervises the actual GDB child used by CLion Debug."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -533,6 +556,14 @@ def main(argv: list[str] | None = None, *, raise_errors: bool = False) -> int:
     signal.signal(signal.SIGTERM, cancel)
     debugger = None
     try:
+        control = resolve(
+            project=args.project,
+            sdk=args.sdk,
+            root=args.root,
+            overrides=options(args),
+        ).settings.control
+        if control:
+            return _run_attached(args, control)
         with session(
             args.root,
             debug=bool(args.gdb),

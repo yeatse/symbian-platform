@@ -24,6 +24,7 @@ class Settings(BaseModel):
     backend: Literal["dynarmic", "dyncom"] | None = None
     language: int | None = None
     profile: Literal["auto", "default", "rm807-113.010.1508"] | None = None
+    control: str | None = None
 
 
 class Resolution(BaseModel):
@@ -249,6 +250,10 @@ def add_options(parser, *, firmware: bool = True) -> None:
     parser.add_argument("--language", type=int)
     parser.add_argument(
         "--profile", choices=("auto", "default", "rm807-113.010.1508")
+    )
+    parser.add_argument(
+        "--control",
+        help="Run in an already running EKA2L1 at this control API URL",
     )
 
 
