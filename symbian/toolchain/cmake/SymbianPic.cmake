@@ -159,6 +159,24 @@ function(symbian_add_pic_executable target)
   endif()
   if(default_startup)
     target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/exe_startup.cc")
+    if(SYMBIAN_TARGET_FPU STREQUAL "vfpv2")
+      # Thumb-1 cannot encode VFP. Keep the shared runtime usable on soft-float devices.
+      set(math_sources "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/guest_log2f.cc")
+      if(NOT SYMBIAN_DISABLE_VFP_MATH)
+        list(APPEND math_sources "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/guest_vfp_math.cc")
+        # Only live functions are retained. --wrap keeps OpenC available
+        # through __real_* for input ranges requiring full libm handling.
+        foreach(symbol IN ITEMS fabsf copysignf fminf fmaxf sqrtf hypotf
+                truncf floorf ceilf roundf lroundf modff frexpf scalbnf ldexpf
+                ilogbf logbf nextafterf fmodf logf log10f log1pf exp2f expf
+                expm1f powf sinf cosf tanf atanf atan2f asinf acosf tanhf)
+          target_link_options(${target} PRIVATE "--wrap=${symbol}")
+        endforeach()
+      endif()
+      target_sources(${target} PRIVATE ${math_sources})
+      set_source_files_properties(${math_sources} PROPERTIES
+        COMPILE_OPTIONS "-marm;-O2;-fno-fast-math;-ffp-contract=off;-fno-math-errno;-ffunction-sections")
+    endif()
     if(TARGET Symbian::EUser)
       target_link_libraries(${target} PRIVATE Symbian::EUser)
     elseif(NOT TARGET symbian_guest_runtime OR NOT SYMBIAN_IMPORT_PROXIES)

@@ -81,6 +81,50 @@ with the SDK libraries and system DLLs; the E32 header records the VFPv2
 requirement. ARMv6 Thumb cannot encode VFP instructions, so compile float-heavy
 sources with `-marm` to benefit.
 
+With the standard executable startup, the VFPv2 profile builds `log2f` in ARM
+mode. Positive finite inputs use a single-precision polynomial with integer
+normalization for subnormals. Powers of two return their exact exponent.
+Zero, negative inputs, infinities and NaNs use OpenC `logf` for its error
+handling. The shared runtime also provides a software implementation for
+builds without VFP. Rebuild applications after updating both the runtime
+archives and the CMake toolchain used by the CLI.
+
+### Single-precision math on VFPv2
+
+Standard VFPv2 executables also use the following 34 local entry points.
+The linker selects them at build time and drops unused sections. Compiler
+intrinsics that already produce native instructions need no call. The C ABI,
+soft-float archives and system libraries stay unchanged.
+
+| Operations | Entry points |
+| --- | --- |
+| Sign and bounds | `fabsf`, `copysignf`, `fminf`, `fmaxf` |
+| Roots and length | `sqrtf`, `hypotf` |
+| Rounding and splitting | `floorf`, `ceilf`, `truncf`, `roundf`, `lroundf`, `modff`, `frexpf` |
+| Scale, spacing and remainder | `ldexpf`, `scalbnf`, `ilogbf`, `logbf`, `nextafterf`, `fmodf` |
+| Logs, exponentials and powers | `logf`, `log10f`, `log1pf`, `expf`, `exp2f`, `expm1f`, `powf` |
+| Angles and hyperbolic tangent | `sinf`, `cosf`, `tanf`, `atanf`, `atan2f`, `asinf`, `acosf`, `tanhf` |
+
+Positive normal square roots use VSQRT.F32. Bit operations preserve signed
+zeros for rounding and avoid converting arbitrary floats to integers.
+The polynomial kernels assume round-to-nearest. Angles beyond 128 radians,
+powers outside selected cases, scaling across normal range boundaries and
+domain errors use the original OpenC entry points. VFPv2 lacks a fused
+multiply-add instruction, so `fmaf` stays with OpenC. The SDK leaves
+rounding-mode-sensitive calls such as `nearbyintf` and `rintf` there too.
+
+For applications depending on OpenC exception flags, alternate rounding
+modes or its precise approximations, set `-DSYMBIAN_DISABLE_VFP_MATH=ON`
+to disable the 34 wrappers. The SDK-supplied `log2f` remains available.
+Only the SDK math sources use the special compilation options. There is
+no application-wide fast-math setting.
+
+The runtime math tests cover powers of two, signed zero, subnormals, range
+reduction and exceptional inputs. ARM1176 instruction emulation checked the
+34 wrappers with FPSCR 0 and 0x03000000. The 68,000 sampled results differed
+by at most two float steps from rounded double references. This measurement
+does not establish a worst-case error bound or on-device throughput.
+
 For your own executable target, publish E32 from CMake after linking it:
 
 ```cmake

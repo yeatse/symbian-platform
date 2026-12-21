@@ -52,19 +52,22 @@ extern "C" double log2(double value) {
   return log(value) * 1.4426950408889634074;
 }
 
-extern "C" float log2f(float value) {
-  return static_cast<float>(log2(value));
+// VFP applications supply a single-precision definition at link time.
+// Explicit double arguments avoid libc++ overloads routing back to the C
+// entry points, including long double even when it shares double's ABI.
+extern "C" __attribute__((weak)) float log2f(float value) {
+  return static_cast<float>(::log2(static_cast<double>(value)));
 }
 
 static_assert(sizeof(long double) == sizeof(double));
 
 #define SYMBIAN_LONG_DOUBLE_1(name)               \
   extern "C" long double name##l(long double x) { \
-    return name(x);                               \
+    return ::name(static_cast<double>(x));        \
   }
-#define SYMBIAN_LONG_DOUBLE_2(name)                              \
-  extern "C" long double name##l(long double x, long double y) { \
-    return name(x, y);                                           \
+#define SYMBIAN_LONG_DOUBLE_2(name)                                \
+  extern "C" long double name##l(long double x, long double y) {   \
+    return ::name(static_cast<double>(x), static_cast<double>(y)); \
   }
 SYMBIAN_LONG_DOUBLE_1(acos)
 SYMBIAN_LONG_DOUBLE_1(acosh)
@@ -106,24 +109,27 @@ SYMBIAN_LONG_DOUBLE_2(remainder)
 #undef SYMBIAN_LONG_DOUBLE_2
 
 extern "C" long double fmal(long double x, long double y, long double z) {
-  return fma(x, y, z);
+  return ::fma(static_cast<double>(x), static_cast<double>(y),
+               static_cast<double>(z));
 }
 
 extern "C" long double frexpl(long double x, int* absl_nonnull exponent) {
-  return frexp(x, exponent);
+  return ::frexp(static_cast<double>(x), exponent);
 }
 
-extern "C" long double modfl(long double x, long double* absl_nonnull integral) {
+extern "C" long double modfl(long double x,
+                             long double* absl_nonnull integral) {
   double integer_part;
-  const double fraction = modf(x, &integer_part);
+  const double fraction = ::modf(static_cast<double>(x), &integer_part);
   *integral = integer_part;
   return fraction;
 }
 
-extern "C" long double remquol(long double x, long double y, int* absl_nonnull quotient) {
-  return remquo(x, y, quotient);
+extern "C" long double remquol(long double x, long double y,
+                               int* absl_nonnull quotient) {
+  return ::remquo(static_cast<double>(x), static_cast<double>(y), quotient);
 }
 
 extern "C" long double scalbnl(long double x, int exponent) {
-  return scalbn(x, exponent);
+  return ::scalbn(static_cast<double>(x), exponent);
 }

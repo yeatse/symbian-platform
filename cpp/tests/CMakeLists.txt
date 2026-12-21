@@ -36,9 +36,12 @@ symbian_native_library(symbian_gui_model_test)
 add_test(NAME symbian_gui_model_test COMMAND symbian_gui_model_test)
 set_tests_properties(symbian_gui_model_test PROPERTIES TIMEOUT 15)
 
-add_executable(symbian_runtime_math_test runtime_math_test.cc)
+add_executable(symbian_runtime_math_test runtime_math_test.cc
+  "${CMAKE_SOURCE_DIR}/symbian/toolchain/cmake/guest_vfp_math.cc")
+target_compile_options(symbian_runtime_math_test PRIVATE
+  "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-ffp-contract=off>")
 target_include_directories(symbian_runtime_math_test PRIVATE
-  "${CMAKE_SOURCE_DIR}/cpp")
+  "${CMAKE_SOURCE_DIR}/cpp" "${CMAKE_SOURCE_DIR}/symbian/toolchain/cmake")
 target_link_libraries(symbian_runtime_math_test PRIVATE GTest::gtest_main)
 symbian_native_library(symbian_runtime_math_test)
 add_test(NAME symbian_runtime_math_test COMMAND symbian_runtime_math_test)
