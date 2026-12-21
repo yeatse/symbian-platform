@@ -21,6 +21,21 @@ elseif(SYMBIAN_TARGET_FPU STREQUAL "vfpv2" AND SYMBIAN_TARGET_ARCH STREQUAL "arm
 else()
   message(FATAL_ERROR "Unsupported SYMBIAN_TARGET_FPU; choose none, or vfpv2 with armv6")
 endif()
+# CMake caches the language flags after the first configure. Refresh only the
+# SDK-owned floating-point pair when a project switches profiles in place.
+# Keep user additions and unrelated ABI flags intact.
+foreach(symbian_language C CXX ASM)
+  if(DEFINED CMAKE_${symbian_language}_FLAGS)
+    set(symbian_cached_flags "${CMAKE_${symbian_language}_FLAGS}")
+    string(REGEX REPLACE
+      "-mfpu=(none|vfp|vfpv2)[ \t]+-mfloat-abi=(softfp|soft)"
+      "${symbian_float_flags}" symbian_cached_flags "${symbian_cached_flags}")
+    if(NOT symbian_cached_flags STREQUAL CMAKE_${symbian_language}_FLAGS)
+      set(CMAKE_${symbian_language}_FLAGS "${symbian_cached_flags}" CACHE STRING
+          "${symbian_language} flags" FORCE)
+    endif()
+  endif()
+endforeach()
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
   SYMBIAN_TARGET_ARCH SYMBIAN_TARGET_FPU SYMBIAN_SDK_PREFIX SYMBIAN_SOURCE_WORKSPACE)
 set(CMAKE_SYSTEM_NAME Generic)
