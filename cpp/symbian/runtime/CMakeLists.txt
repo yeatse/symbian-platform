@@ -104,7 +104,7 @@ add_library(symbian_guest_runtime STATIC
   "${builtins}/arm/truncdfsf2.S"
   "${builtins}/arm/funder.c" "${builtins}/arm/fnorm2.c"
   "${builtins}/arm/fnan2.c"
-  "${builtins}/divmoddi4.c" "${builtins}/udivmoddi4.c"
+  "${builtins}/divmoddi4.c"
   "${builtins}/muldi3.c" "${builtins}/ashldi3.c"
   "${builtins}/lshrdi3.c"
   "${builtins}/clzsi2.c"
@@ -253,6 +253,14 @@ if(SYMBIAN_RUNTIME_NATIVE_PTHREAD)
         "--undefined=${symbol}")
     endforeach()
   endif()
+endif()
+# ARMv6 estimates 64-bit quotients with its VFP double unit.
+if(SYMBIAN_TARGET_ARCH STREQUAL "armv5t")
+  target_sources(symbian_guest_runtime PRIVATE "${builtins}/udivmoddi4.c")
+else()
+  target_sources(symbian_guest_runtime PRIVATE udivmoddi4.cc)
+  # Thumb-1 cannot encode VFP instructions.
+  set_source_files_properties(udivmoddi4.cc PROPERTIES COMPILE_OPTIONS "-fno-pic;-marm")
 endif()
 if(SYMBIAN_RUNTIME_LEGACY_EUSER)
   if(NOT SYMBIAN_TARGET_ARCH STREQUAL "armv5t")

@@ -201,8 +201,25 @@ extern "C" void __aeabi_memclr8(void* absl_nonnull to, size_t size) {
 
 // No OpenC DLL is loaded by this profile. It provides only the C operation
 // reached by the tested string paths, without borrowing that DLL's TLS state.
+// Both scan aligned words: an aligned word never crosses a page, so reading
+// past the terminator within it cannot fault.
 extern "C" size_t strlen(const char* absl_nonnull text) {
   const char* absl_nonnull end = text;
+  while ((reinterpret_cast<uintptr_t>(end) & 3) != 0) {
+    if (*end == '\0') {
+      return static_cast<size_t>(end - text);
+    }
+    ++end;
+  }
+  using Word [[gnu::may_alias]] = uint32_t;
+  const auto* absl_nonnull word = reinterpret_cast<const Word*>(end);
+  for (;; ++word) {
+    const uint32_t value = *word;
+    if (((value - 0x01010101u) & ~value & 0x80808080u) != 0) {
+      break;
+    }
+  }
+  end = reinterpret_cast<const char*>(word);
   while (*end != '\0') {
     ++end;
   }
@@ -213,9 +230,33 @@ extern "C" int memcmp(const void* absl_nonnull left,
                       const void* absl_nonnull right, size_t size) {
   const auto* absl_nonnull a = static_cast<const unsigned char*>(left);
   const auto* absl_nonnull b = static_cast<const unsigned char*>(right);
-  for (size_t i = 0; i < size; ++i) {
-    if (a[i] != b[i]) {
-      return static_cast<int>(a[i]) - static_cast<int>(b[i]);
+  // Equal alignment: compare whole words, then locate the first differing
+  // byte (little endian, lowest address first).
+  if (((reinterpret_cast<uintptr_t>(a) ^ reinterpret_cast<uintptr_t>(b)) &
+       3) == 0) {
+    while (size != 0 && (reinterpret_cast<uintptr_t>(a) & 3) != 0) {
+      if (*a != *b) {
+        return static_cast<int>(*a) - static_cast<int>(*b);
+      }
+      ++a;
+      ++b;
+      --size;
+    }
+    using Word [[gnu::may_alias]] = uint32_t;
+    while (size >= 4) {
+      const uint32_t x = *reinterpret_cast<const Word*>(a);
+      const uint32_t y = *reinterpret_cast<const Word*>(b);
+      if (x != y) {
+        break;
+      }
+      a += 4;
+      b += 4;
+      size -= 4;
+    }
+  }
+  for (; size != 0; ++a, ++b, --size) {
+    if (*a != *b) {
+      return static_cast<int>(*a) - static_cast<int>(*b);
     }
   }
   return 0;
