@@ -48,6 +48,9 @@ constexpr std::int32_t kHardwareLayoutSwitchEvent = 0x10202672;
 // Avkon's normal task-switcher Close action sends this direct window-group
 // event. Its Shift+Close path sends the AppArc shutdown event below instead.
 constexpr std::int32_t kShutOrHideAppEvent = 0x10285a1d;
+// Avkon sends this to the foreground window group when the End key is
+// pressed outside a call (avkon.hrh KAknUidValueEndKeyCloseEvent).
+constexpr std::int32_t kEndKeyCloseEvent = 0x101f87f0;
 
 absl::Status NativeError(int error, const char* absl_nonnull context) {
   return symbian::StatusFromNativeError(error, context);
@@ -276,6 +279,22 @@ struct WindowSurface::Impl {
   unsigned int geometry_poll_count = 0;
   CFont* absl_nullable text_font = nullptr;
   int cached_font_height = 0;
+  // Window Server capture handles, released before the group closes.
+  std::vector<TInt32> key_captures;
+  std::vector<TInt32> key_up_down_captures;
+
+  void ReleaseCapturedKeys() {
+    if (group_open) {
+      for (const TInt32 handle : key_captures) {
+        group->CancelCaptureKey(handle);
+      }
+      for (const TInt32 handle : key_up_down_captures) {
+        group->CancelCaptureKeyUpAndDowns(handle);
+      }
+    }
+    key_captures.clear();
+    key_up_down_captures.clear();
+  }
 
   bool RefreshDisplayGeometry() {
     if (screen == nullptr || window == nullptr || !window_open) {
@@ -406,6 +425,7 @@ struct WindowSurface::Impl {
       requests_open = false;
     }
     DestroyFrame();
+    ReleaseCapturedKeys();
     if (window_open) {
       window->Close();
     }
@@ -745,6 +765,37 @@ absl::Status WindowSurface::SetAutomaticOrientation(bool enabled) {
   return absl::OkStatus();
 }
 
+absl::Status WindowSurface::CaptureKey(int scan_code, std::uint32_t key_code,
+                                       int priority) {
+  if (impl_ == nullptr || !impl_->group_open) {
+    return absl::FailedPreconditionError("window is closed");
+  }
+  if (scan_code <= 0 || key_code == 0) {
+    return absl::InvalidArgumentError("invalid key capture");
+  }
+  impl_->key_captures.reserve(impl_->key_captures.size() + 1);
+  impl_->key_up_down_captures.reserve(impl_->key_up_down_captures.size() + 1);
+  const TInt32 key = impl_->group->CaptureKey(key_code, 0, 0, priority);
+  if (key < 0) {
+    return NativeError(key, "key capture");
+  }
+  const TInt32 up_down = impl_->group->CaptureKeyUpAndDowns(
+      static_cast<TUint>(scan_code), 0, 0, priority);
+  if (up_down < 0) {
+    impl_->group->CancelCaptureKey(key);
+    return NativeError(up_down, "key up and down capture");
+  }
+  impl_->key_captures.push_back(key);
+  impl_->key_up_down_captures.push_back(up_down);
+  return absl::OkStatus();
+}
+
+void WindowSurface::ReleaseCapturedKeys() {
+  if (impl_ != nullptr) {
+    impl_->ReleaseCapturedKeys();
+  }
+}
+
 absl::Status WindowSurface::ValidateTextLines(
     std::span<const WindowTextLine> lines, int font_height_pixels) const {
   if (impl_ == nullptr || !impl_->window_open || impl_->screen == nullptr ||
@@ -966,6 +1017,8 @@ absl::StatusOr<std::optional<WindowInput>> WindowSurface::PollInput() {
                       ? WindowInputKind::kFocusGained
                       : WindowInputKind::kFocusLost,
       };
+    } else if (event.Type() == kEndKeyCloseEvent) {
+      input = WindowInput{.kind = WindowInputKind::kEndKeyClose};
     } else if (event.Type() == kShutOrHideAppEvent) {
       input = WindowInput{.kind = WindowInputKind::kCloseRequested};
     } else if (event.Type() == EEventUser &&

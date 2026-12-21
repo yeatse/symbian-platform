@@ -40,6 +40,11 @@ enum class WindowInputKind {
   kDisplayChanged,
   // A translated character from Window Server's key event stream.
   kCharacter,
+  // Avkon's End key close request (KAknUidValueEndKeyCloseEvent). Avkon
+  // applications hide or close themselves on it; nothing happens unless the
+  // client acts. The device may still move another window group, such as
+  // the home screen, in front.
+  kEndKeyClose,
 };
 
 enum class WindowKey {
@@ -164,6 +169,16 @@ class WindowSurface final {
       std::u16string_view text, int max_width_pixels,
       int font_height_pixels = 20) const;
   absl::StatusOr<std::optional<WindowInput>> PollInput();
+  // Routes a key that another window group captures, such as the End key
+  // the phone application owns, to this window while it is open: key down
+  // and up for scan_code, and key events for key_code. Window Server may
+  // refuse: capturing needs the SwEvent capability. Higher priorities win
+  // over other captures of the same key. Captured keys arrive even while
+  // another application is in front; release them on kFocusLost so the
+  // owner, such as the phone application in a call, gets them back.
+  absl::Status CaptureKey(int scan_code, std::uint32_t key_code, int priority);
+  // Cancels every CaptureKey of this window.
+  void ReleaseCapturedKeys();
   // Block until input or an exposure redraw is ready without consuming it.
   // Call PollInput to drain ready events before waiting again.
   absl::Status WaitForInput();
