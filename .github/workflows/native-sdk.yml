@@ -127,10 +127,35 @@ jobs:
           path: release-assets
           key: native-archive-v2-${{ matrix.platform }}-${{ matrix.arch }}-ubuntu24-macos15-${{ hashFiles('cpp/**', 'cmake/**', 'third_party/**', 'CMakeLists.txt', 'VERSION', 'LICENSE', '.clang-format', 'pyproject.toml', 'symbian/project/sdk.py', 'symbian/project/native_surface.py', 'symbian/project/portable.py', 'symbian/project/qt.py', 'symbian/project/graphics.py', 'symbian/project/templates/**', 'symbian/project/ide.py', 'symbian/toolchain/**', 'symbian/sdk/**', 'symbian/process.py', 'symbian/status.py', 'symbian/native.py', 'symbian/analysis/**', 'probes/runtime_probe/**', 'probes/abseil_status_probe/**', 'examples/gui_app/**', 'examples/qt_app_classic/**', 'examples/gl_app/**', 'examples/zlib_app_classic/**', 'examples/png_app_classic/**', 'research/gui_app/source-profile.json', 'research/portable/**', 'research/native-sdk/**', 'research/llvm/**', 'research/abseil/**', 'research/rcomp/**', 'scripts/prepare_native_sources.py', 'scripts/update_native_inventory.py', 'scripts/build_native_guest.py', 'scripts/build_native_resources.py', 'scripts/bootstrap_native_tools.py', 'scripts/bundle_native_sdk.py', 'scripts/check_native_sdk.py', 'scripts/build_release_host.sh', 'scripts/bootstrap_wheel_deps.sh', 'scripts/bundle_static.py') }}
       - name: Install macOS build tools
-        if: runner.os == 'macOS' && steps.assembled.outputs.cache-hit != 'true'
+        if: matrix.platform == 'macos' && matrix.arch == 'arm64' && steps.assembled.outputs.cache-hit != 'true'
         run: |
           brew install llvm lld cmake ninja
-          echo "SYMBIAN_LLVM_BIN=$(brew --prefix llvm)/bin" >> "$GITHUB_ENV"
+          {
+            echo "SYMBIAN_LLVM_BIN=$(brew --prefix llvm)/bin"
+            echo "SDK_LLD=$(brew --prefix lld)/bin/ld.lld"
+            echo "SDK_CMAKE=$(brew --prefix cmake)"
+            echo "SDK_NINJA=$(command -v ninja)"
+          } >> "$GITHUB_ENV"
+      # Homebrew has no Intel bottles any more and compiling LLVM exceeds the
+      # job limit. An earlier release holds the same relocatable tools.
+      - name: Acquire pinned macOS Intel tools
+        if: matrix.platform == 'macos' && matrix.arch == 'x86_64' && steps.assembled.outputs.cache-hit != 'true'
+        env:
+          TOOLS_URL: https://github.com/yeatse/symbian-platform/releases/download/v0.3.3/symbian-sdk-0.3.3-macos-x86_64.tar.gz
+          TOOLS_SHA256: 560423847ed2deda52fccf1b4713d55bd10be9ed3c8e2f74aa86a0f26614d65e
+        run: |
+          tools="$RUNNER_TEMP/intel-tools"
+          mkdir "$tools"
+          curl --fail --location --retry 3 "$TOOLS_URL" --output "$RUNNER_TEMP/intel-tools.tar.gz"
+          echo "$TOOLS_SHA256  $RUNNER_TEMP/intel-tools.tar.gz" | shasum -a 256 --check
+          tar -xzf "$RUNNER_TEMP/intel-tools.tar.gz" -C "$tools"
+          {
+            echo "SYMBIAN_LLVM_BIN=$tools/bin"
+            echo "SDK_LLD=$tools/bin/ld.lld"
+            echo "SDK_CMAKE=$tools"
+            echo "SDK_NINJA=$tools/bin/ninja"
+            echo "SDK_TOOL_NOTICES=$tools/licenses/tools"
+          } >> "$GITHUB_ENV"
       - name: Install Linux build prerequisites
         if: runner.os == 'Linux' && steps.assembled.outputs.cache-hit != 'true'
         run: |
@@ -159,8 +184,7 @@ jobs:
         run: |
           args=()
           if [[ "$SDK_PLATFORM" == macos ]]; then
-            args+=(--lld "$(brew --prefix lld)/bin/ld.lld"
-                   --cmake "$(brew --prefix cmake)" --ninja "$(command -v ninja)")
+            args+=(--lld "$SDK_LLD" --cmake "$SDK_CMAKE" --ninja "$SDK_NINJA")
           else
             cmake_prefix=$(python -c 'import cmake; print(cmake.CMAKE_DATA)' 2>/dev/null || echo /usr)
             # PyPI Ninja installs its actual executable inside the package.
@@ -171,6 +195,10 @@ jobs:
           python scripts/bundle_native_sdk.py --guest guest --host host \
             --llvm "$SYMBIAN_LLVM_BIN" --resources resources/bin \
             --output sdk "${args[@]}"
+          # Homebrew notices are found by the bundler; repackaged tools bring theirs.
+          if [[ -n "${SDK_TOOL_NOTICES:-}" ]]; then
+            cp -R "$SDK_TOOL_NOTICES" sdk/licenses/
+          fi
           python scripts/check_native_sdk.py sdk
           # Use the installed wheel to select and consume the relative manifest.
           cd "${{ runner.temp }}"
