@@ -109,7 +109,7 @@ download_and_extract() {
 if [[ ! -f "${prefix}/lib/libz.a" ||
       ! -f "${prefix}/share/symbian-zlib-LICENSE" ]]; then
   download_and_extract \
-    "https://zlib.net/fossils/zlib-1.3.1.tar.gz" zlib.tar.gz \
+    "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz" zlib.tar.gz \
     9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
   (
     cd "${work}/zlib-1.3.1"
