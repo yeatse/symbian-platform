@@ -28,6 +28,11 @@ extern "C" void SymbianInitializeNativeExceptionGlobals(
     void* absl_nonnull storage) asm("_ZN23TCppRTExceptionsGlobalsC1Ev");
 #endif
 
+// Passes the frame of the kernel to the handler of User::SetExceptionHandler.
+extern "C" void SymbianHandleException(void* absl_nonnull info) {
+  User::HandleException(info);
+}
+
 extern "C" void SymbianRunThread(TInt reason,
                                  SStdEpocThreadCreateInfo* absl_nullable info) {
   if ((reason != 0 && reason != 1) || info == nullptr) {
