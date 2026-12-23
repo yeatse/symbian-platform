@@ -14,6 +14,9 @@ ARMv5T libraries keep the integer division.
 `ReleaseCapturedKeys`. It reports the close event that Avkon sends for the End
 key as `WindowInputKind::kEndKeyClose`.
 
+Projects can declare the `UserEnvironment` capability, which recording from the
+microphone needs.
+
 Changing `SYMBIAN_TARGET_FPU` in an existing build directory now updates the
 compiler flags. Rebuild applications after updating both the SDK and the
 Python package, because the toolchain file comes from the package.

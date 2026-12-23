@@ -15,6 +15,10 @@ def test_agent_capabilities_encode_exact_e32_bits():
     )
 
 
+def test_microphone_capability_encodes_user_environment():
+    assert _process_capabilities(["UserEnvironment"]) == 0x80000
+
+
 @pytest.mark.parametrize(
     "names",
     [["AllFiles"], ["NetworkServices", "NetworkServices"], [12], ["TCB"]],

@@ -38,6 +38,7 @@ _PROCESS_CAPABILITY_BITS = {
     "NetworkServices": 13,
     "ReadUserData": 15,
     "WriteUserData": 16,
+    "UserEnvironment": 19,
 }
 
 
