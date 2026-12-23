@@ -172,14 +172,14 @@ class ReleaseAssetsTest(unittest.TestCase):
 
     def test_missing_python_target(self):
         next(self.dist.glob("*cp314*arm64.whl")).unlink()
-        with self.assertRaisesRegex(ValueError, "Expected 16 wheels"):
+        with self.assertRaisesRegex(ValueError, "Expected 12 wheels"):
             _ASSETS.check(self.dist, self.assets, "0.1.0")
 
     def test_duplicate_target_replaces_missing_architecture(self):
         wheel = next(self.dist.glob("*cp314*arm64.whl"))
         wheel.rename(
             self.dist
-            / "symbian_platform-0.1.0-1-cp314-cp314-macosx_15_0_x86_64.whl"
+            / "symbian_platform-0.1.0-1-cp314-cp314-manylinux_2_28_x86_64.whl"
         )
         with self.assertRaisesRegex(ValueError, "duplicate wheel"):
             _ASSETS.check(self.dist, self.assets, "0.1.0")

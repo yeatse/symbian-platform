@@ -50,7 +50,7 @@ jobs:
               "&per_page=50"
           )
           # A push may already be building this exact host matrix. Wait for
-          # that producer instead of scheduling the same four builds again.
+          # that producer instead of scheduling the same three builds again.
           deadline = time.monotonic() + 65 * 60
           while True:
               runs = json.loads(subprocess.check_output(["gh", "api", endpoint]))
@@ -69,7 +69,7 @@ jobs:
               for kind in ("wheels", "host-sdk")
               for system, arch in (
                   ("linux", "x86_64"), ("linux", "aarch64"),
-                  ("macos", "x86_64"), ("macos", "arm64"),
+                  ("macos", "arm64"),
               )
           }
           run_id = ""

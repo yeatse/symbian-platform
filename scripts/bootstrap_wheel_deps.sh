@@ -25,11 +25,6 @@ if [[ "${host_os}" == Darwin ]]; then
   deployment_tag="-macos-${MACOSX_DEPLOYMENT_TARGET}"
 fi
 case "${host_os}:${arch}" in
-  Darwin:x86_64|Darwin:amd64)
-    openssl_target=darwin64-x86_64-cc
-    boost_arch_args=(toolset=clang target-os=darwin architecture=x86
-                     address-model=64 abi=sysv binary-format=mach-o
-                     'cxxflags=-arch x86_64' 'linkflags=-arch x86_64') ;;
   Darwin:arm64|Darwin:aarch64)
     openssl_target=darwin64-arm64-cc
     boost_arch_args=(toolset=clang target-os=darwin architecture=arm

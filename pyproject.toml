@@ -89,5 +89,5 @@ manylinux-x86_64-image = "manylinux_2_28"
 manylinux-aarch64-image = "manylinux_2_28"
 
 [tool.cibuildwheel.macos]
-archs = ["x86_64", "arm64"]
+archs = ["arm64"]
 environment = { MACOSX_DEPLOYMENT_TARGET = "15.0", CMAKE_BUILD_PARALLEL_LEVEL = "4", CMAKE_ARGS = "-DSYMBIAN_PREBUILT_HOST_SDK=$SYMBIAN_PREBUILT_HOST_SDK -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0" }

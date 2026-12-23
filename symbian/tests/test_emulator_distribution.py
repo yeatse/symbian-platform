@@ -85,6 +85,13 @@ def test_incompatible_executable_keeps_previous_selection(tmp_path):
     assert not list(emulator.root().glob(".install-*"))
 
 
+def test_macs_with_an_intel_cpu_are_unsupported(monkeypatch):
+    monkeypatch.setattr(emulator.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(emulator.platform, "machine", lambda: "x86_64")
+    with pytest.raises(StatusError, match="Unsupported emulator host"):
+        emulator.host()
+
+
 def test_wrong_host_rejected_before_executing(tmp_path, monkeypatch):
     system = "macos" if emulator.host()[0] == "linux" else "linux"
     bad = archive(tmp_path, system=system)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def check(directory, version):
-    """Requires four tested native payloads and all corresponding sources."""
+    """Requires three tested native payloads and all corresponding sources."""
     declaration = json.loads(
         (directory / f"symbian-emulator-{version}.json").read_text()
     )
@@ -25,7 +25,6 @@ def check(directory, version):
     for system, arch in (
         ("linux", "x86_64"),
         ("linux", "aarch64"),
-        ("macos", "x86_64"),
         ("macos", "arm64"),
     ):
         filename = f"symbian-emulator-{version}-{system}-{arch}.tar.gz"

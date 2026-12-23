@@ -21,6 +21,9 @@ Changing `SYMBIAN_TARGET_FPU` in an existing build directory now updates the
 compiler flags. Rebuild applications after updating both the SDK and the
 Python package, because the toolchain file comes from the package.
 
+This release no longer supports Macs with an Intel CPU. Version 0.3.3 is the
+last one with packages for them.
+
 **Coverage remains incomplete.** The runtime and math changes were tested on a
 Nokia 808 PureView with one application, key capture only in the emulator.
 DevSound and Avkon features depend on the selected firmware. Firmware and

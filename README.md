@@ -41,8 +41,8 @@ on its target device before deployment.
 
 ## Install the host tools
 
-Use Python 3.11–3.14 on macOS 15+ or Linux with glibc 2.28+, on x86_64 or
-arm64:
+Use Python 3.11–3.14 on macOS 15+ with Apple Silicon, or on Linux with glibc
+2.28+ on x86_64 or arm64:
 
 ```sh
 python3 -m venv ~/.venvs/symbian
@@ -78,7 +78,7 @@ in your environment, invoke `symbian` directly. To run an application, first
 
 The project version comes from [VERSION](VERSION).
 [PyPI](https://pypi.org/project/symbian-platform/) provides Python 3.11–3.14
-wheels for macOS/Linux on x86_64 and arm64, plus a Python sdist.
+wheels for macOS on arm64 and Linux on x86_64 and arm64, plus a Python sdist.
 [SDK releases](https://github.com/hpnkv/symbian-platform/releases/latest) also
 provide source archives and standalone compiled C++ host SDKs. The host
 archives contain their static library dependencies and CMake configuration.

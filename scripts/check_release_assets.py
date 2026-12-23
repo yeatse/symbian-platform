@@ -10,7 +10,6 @@ from packaging.utils import parse_wheel_filename
 HOSTS = (
     ("linux", "x86_64", "manylinux_2_28_x86_64"),
     ("linux", "aarch64", "manylinux_2_28_aarch64"),
-    ("macos", "x86_64", "macosx_15_0_x86_64"),
     ("macos", "arm64", "macosx_15_0_arm64"),
 )
 PYTHONS = ("cp311", "cp312", "cp313", "cp314")
@@ -22,7 +21,9 @@ def check(dist: Path, assets: Path, version: str) -> None:
     actual = set()
     wheels = list(dist.glob("*.whl"))
     if len(wheels) != len(expected):
-        raise ValueError(f"Expected 16 wheels, found {len(wheels)}")
+        raise ValueError(
+            f"Expected {len(expected)} wheels, found {len(wheels)}"
+        )
     for wheel in wheels:
         name, wheel_version, _, tags = parse_wheel_filename(wheel.name)
         if name != "symbian-platform" or str(wheel_version) != version:

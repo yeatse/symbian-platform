@@ -59,11 +59,6 @@ jobs:
             arch: arm64
             qt_host: mac
             qt_arch: clang_64
-          - runner: macos-15-intel
-            system: macos
-            arch: x86_64
-            qt_host: mac
-            qt_arch: clang_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     env:
@@ -260,7 +255,6 @@ jobs:
         artifact:
           - emulator-bundle-linux-x86_64
           - emulator-bundle-linux-aarch64
-          - emulator-bundle-macos-x86_64
           - emulator-bundle-macos-arm64
           - emulator-corresponding-source
     steps:

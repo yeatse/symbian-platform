@@ -81,8 +81,11 @@ class EmulatorBuildTest(unittest.TestCase):
         self.assertEqual("original\n", (self.source / "input.txt").read_text())
 
     def test_host_matrix_and_no_unsupported_fallback(self):
-        for system in ("Linux", "Darwin"):
-            for arch in ("arm64", "aarch64", "x86_64"):
+        for system, architectures in (
+            ("Linux", ("arm64", "aarch64", "x86_64")),
+            ("Darwin", ("arm64", "aarch64")),
+        ):
+            for arch in architectures:
                 target, cpu = _BUILD.host(system, arch)
                 self.assertEqual(
                     "macos" if system == "Darwin" else "linux", target
@@ -93,10 +96,16 @@ class EmulatorBuildTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             _BUILD.host("Windows", "x86_64")
         with self.assertRaises(ValueError):
+            _BUILD.host("Darwin", "x86_64")
+        with self.assertRaises(ValueError):
             _BUILD.host("Linux", "armv7l")
 
     def test_ffmpeg_is_static_and_has_no_implicit_external_codecs(self):
-        for system, arch in (("linux", "aarch64"), ("macos", "x86_64")):
+        for system, arch, name in (
+            ("linux", "x86_64", "x86_64"),
+            ("linux", "aarch64", "aarch64"),
+            ("macos", "aarch64", "arm64"),
+        ):
             args = _BUILD.ffmpeg_arguments(
                 self.source,
                 self.root / "prefix with spaces",
@@ -105,7 +114,7 @@ class EmulatorBuildTest(unittest.TestCase):
                 "clang",
                 "clang++",
             )
-            self.assertIn(f"--arch={arch}", args)
+            self.assertIn(f"--arch={name}", args)
             self.assertIn("--disable-autodetect", args)
             self.assertIn("--enable-static", args)
             self.assertIn("--disable-vulkan", args)

@@ -9,7 +9,6 @@ prefix=${SYMBIAN_PREBUILT_HOST_SDK:?Set the shared host SDK install prefix}
 version=$(cat "$root/VERSION")
 case "$(uname -s):${SYMBIAN_WHEEL_ARCH:-$(uname -m)}" in
   Darwin:arm64|Darwin:aarch64) platform=macos; arch=arm64 ;;
-  Darwin:x86_64|Darwin:amd64) platform=macos; arch=x86_64 ;;
   Linux:aarch64|Linux:arm64) platform=linux; arch=aarch64 ;;
   Linux:x86_64|Linux:amd64) platform=linux; arch=x86_64 ;;
   *) echo "Unsupported release host" >&2; exit 2 ;;

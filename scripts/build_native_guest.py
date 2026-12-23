@@ -1,4 +1,4 @@
-"""Builds the shared target SDK once for reuse on all four host platforms."""
+"""Builds the shared target SDK once for reuse on all host platforms."""
 
 import argparse
 from pathlib import Path

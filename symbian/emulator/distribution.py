@@ -54,7 +54,11 @@ def host() -> tuple[str, str]:
     """Returns the native asset OS/CPU, refusing unsupported hosts."""
     system = {"Darwin": "macos", "Linux": "linux"}.get(platform.system())
     arch = platform.machine()
-    if system is None or arch not in {"arm64", "aarch64", "x86_64"}:
+    if (
+        system is None
+        or arch not in {"arm64", "aarch64", "x86_64"}
+        or (system, arch) == ("macos", "x86_64")
+    ):
         raise StatusError(Code.FAILED_PRECONDITION, "Unsupported emulator host")
     if arch in {"arm64", "aarch64"}:
         arch = "arm64" if system == "macos" else "aarch64"

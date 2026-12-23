@@ -8,14 +8,14 @@ installation.
 
 ## Select the archive
 
-Use macOS 15 or later, or Ubuntu 24.04 or another Linux distribution with
-glibc 2.39 or later. The Python wheels support older Linux hosts with glibc
-2.28; the bundled native build tools have the higher requirement above.
+Use macOS 15 or later with Apple Silicon, or Ubuntu 24.04 or another Linux
+distribution with glibc 2.39 or later. The Python wheels support older Linux
+hosts with glibc 2.28; the bundled native build tools have the higher
+requirement above.
 
 | Host | Archive |
 | --- | --- |
 | macOS, Apple Silicon | `symbian-sdk-0.3.0-macos-arm64.tar.gz` |
-| macOS, Intel | `symbian-sdk-0.3.0-macos-x86_64.tar.gz` |
 | Linux, x86_64 | `symbian-sdk-0.3.0-linux-x86_64.tar.gz` |
 | Linux, arm64 | `symbian-sdk-0.3.0-linux-aarch64.tar.gz` |
 

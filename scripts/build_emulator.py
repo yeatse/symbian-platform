@@ -93,7 +93,11 @@ def host(system=None, machine=None):
         "aarch64": "aarch64",
         "x86_64": "x86_64",
     }
-    if system not in systems or machine not in architectures:
+    if (
+        system not in systems
+        or machine not in architectures
+        or (system, machine) == ("Darwin", "x86_64")
+    ):
         raise ValueError(f"Unsupported emulator build host: {system}/{machine}")
     return systems[system], architectures[machine]
 

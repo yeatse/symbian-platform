@@ -20,8 +20,8 @@ device before deployment.
 
 ## 1. Install the host tools
 
-Use Python 3.11–3.14 on macOS 15 or later, or Linux with glibc 2.28 or later,
-on x86_64 or arm64. Install the distribution in a virtual environment:
+Use Python 3.11–3.14 on macOS 15 or later with Apple Silicon, or on Linux with
+glibc 2.28 or later on x86_64 or arm64. Install the distribution in a virtual environment:
 
 ```sh
 python3 -m venv ~/.venvs/symbian

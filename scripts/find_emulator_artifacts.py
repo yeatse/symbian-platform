@@ -20,7 +20,6 @@ def main():
         for system, arch in (
             ("linux", "x86_64"),
             ("linux", "aarch64"),
-            ("macos", "x86_64"),
             ("macos", "arm64"),
         )
     }
