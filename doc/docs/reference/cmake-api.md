@@ -97,7 +97,7 @@ after creating the executable to select any of the following settings:
 | Setting | Behavior |
 | --- | --- |
 | `RESOURCE_FOLDER <folder>` | Set the SDL base path on the executable's drive. The base path defaults to the application private directory. |
-| `LANDSCAPE` | Request a fullscreen landscape window from the S60 Avkon service. On a portrait GLES surface the backend rotates the presented frame. |
+| `LANDSCAPE` | Request a fullscreen landscape window from the S60 Avkon service. While the window is still portrait, the backend rotates the presented GLES frame. |
 | `SECOND_TOUCH_RIGHT_CLICK` | Map a second touch to the right mouse button and continue emitting touch events. |
 | `INITIAL_VOLUME <percent>` | Set initial DevSound volume to 0–100 percent. The default is 100 percent; hardware volume keys adjust it in 10-point steps. |
 | `AUDIO_RATE <hz>` | Try this DevSound sample rate first, from 8000 to 96000 Hz. SDL opens playback devices at 44.1 kHz or more, so an app that mixes at a lower rate can set it to avoid resampling every buffer. Other rates are tried if the device rejects it. |

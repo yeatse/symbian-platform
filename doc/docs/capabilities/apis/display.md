@@ -58,6 +58,8 @@ duration of a writer callback. The caller can transform into that bitmap and
 then call `Present()` without an intermediate application frame buffer.
 `SetAutomaticOrientation` requests the device's automatic orientation policy
 and updates the application screen mode on screen changes.
+`WindowSurfaceOptions::prefer_landscape` keeps the window in landscape. It may
+open in portrait and turn a moment later, reported by `kDisplayChanged`.
 
 ## GLES2 texture presentation
 

@@ -148,25 +148,13 @@ int IndicateOrientation(RWsSession* absl_nonnull session,
   return procedure == nullptr ? KErrNotSupported : KErrNone;
 }
 
-TRenderOrientation RenderOrientation(CFbsBitGc::TGraphicsOrientation rotation) {
-  switch (rotation) {
-    case CFbsBitGc::EGraphicsOrientationRotated90:
-      return EDisplayOrientation90CW;
-    case CFbsBitGc::EGraphicsOrientationRotated180:
-      return EDisplayOrientation180;
-    case CFbsBitGc::EGraphicsOrientationRotated270:
-      return EDisplayOrientation270CW;
-    default:
-      return EDisplayOrientationNormal;
-  }
-}
-
 // The Avkon client passes the application service UID in the session version.
-// This matches RAknUiServer::SetSgcParams for a fullscreen landscape group,
-// which a bare Window Server client cannot otherwise request.
+// This matches RAknUiServer::SetSgcParams as CAknAppUi::SetOrientationL sends
+// it for a fullscreen landscape group, which a bare Window Server client
+// cannot otherwise request.
 class AvkonLayoutSession final : public RSessionBase {
  public:
-  int RequestLandscape(int window_group, int screen_mode) {
+  int RequestLandscape(int window_group) {
     _LIT(KAvkonServer, "101fdfae_10207218_AppServer");
     if (const TInt result =
             CreateSession(KAvkonServer, TVersion(0x19, 0x72, 0x1020));
@@ -177,6 +165,12 @@ class AvkonLayoutSession final : public RSessionBase {
     // CAknSgcClient flags select fullscreen, explicit orientation, landscape.
     constexpr TInt kSetSgcParams = 59;
     constexpr TUint32 kFullscreenLandscape = (1U << 0) | (1U << 2) | (1U << 3);
+    // R_AVKON_STATUS_PANE_LAYOUT_EMPTY. The server passes over window groups
+    // without a status pane layout and takes the orientation of the program
+    // behind them.
+    constexpr TInt kEmptyStatusPane = 0x8cc0035;
+    // The server chooses the screen mode from the flags.
+    constexpr TInt kUnsetScreenMode = -1;
     struct SgcParams {
       TInt window_group;
       TUint32 app_flags;
@@ -185,48 +179,13 @@ class AvkonLayoutSession final : public RSessionBase {
       TInt screen_mode;
     };
     const TPckgBuf<SgcParams> parameters(
-        SgcParams{window_group, kFullscreenLandscape, 0, 0, screen_mode});
+        SgcParams{window_group, kFullscreenLandscape, kEmptyStatusPane, 0,
+                  kUnsetScreenMode});
     const TInt result = SendReceive(kSetSgcParams, TIpcArgs(&parameters));
     Close();
     return result;
   }
 };
-
-// Choose the current mode if it is already landscape, otherwise the largest
-// landscape mode the screen advertises.
-void FindLandscapeMode(CWsScreenDevice* absl_nonnull screen,
-                       int* absl_nonnull mode,
-                       TRenderOrientation* absl_nonnull orientation) {
-  *mode = -1;
-  *orientation = EDisplayOrientation90CW;
-  TPixelsAndRotation current;
-  screen->GetDefaultScreenSizeAndRotation(current);
-  if (current.iPixelSize.iWidth > current.iPixelSize.iHeight) {
-    *mode = screen->CurrentScreenMode();
-    *orientation = RenderOrientation(current.iRotation);
-    return;
-  }
-  RArray<TInt> modes;
-  if (screen->GetScreenSizeModeList(&modes) < 0) {
-    modes.Close();
-    return;
-  }
-  TInt64 largest_area = 0;
-  for (TInt index = 0; index < modes.Count(); ++index) {
-    TPixelsAndRotation geometry;
-    screen->GetScreenModeSizeAndRotation(modes[index], geometry);
-    const TInt64 area =
-        static_cast<TInt64>(geometry.iPixelSize.iWidth) *
-        geometry.iPixelSize.iHeight;
-    if (geometry.iPixelSize.iWidth > geometry.iPixelSize.iHeight &&
-        area > largest_area) {
-      largest_area = area;
-      *mode = modes[index];
-      *orientation = RenderOrientation(geometry.iRotation);
-    }
-  }
-  modes.Close();
-}
 
 class DisplayRefreshChannel final : public RBusLogicalChannel {
  public:
@@ -731,16 +690,13 @@ absl::Status WindowSurface::Open(std::string_view task_caption,
   impl_->window->SetVisible(ETrue);
   impl_->window->Activate();
   if (options.prefer_landscape) {
-    int landscape_mode = -1;
-    TRenderOrientation orientation = EDisplayOrientation90CW;
-    FindLandscapeMode(impl_->screen, &landscape_mode, &orientation);
     // Only the system may change the global screen mode. Keep the app mode in
     // step with it and ask Avkon to switch this window group to landscape.
     impl_->screen->SetAppScreenMode(impl_->screen->CurrentScreenMode());
-    IndicateOrientation(&impl_->session, orientation);
+    IndicateOrientation(&impl_->session, EDisplayOrientationNormal);
     impl_->session.Flush();
     AvkonLayoutSession avkon;
-    avkon.RequestLandscape(impl_->group->Identifier(), landscape_mode);
+    avkon.RequestLandscape(impl_->group->Identifier());
     impl_->RefreshDisplayGeometry();
   }
   impl_->session.EventReady(&impl_->event);

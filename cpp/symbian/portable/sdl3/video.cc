@@ -16,6 +16,8 @@
 
 #include "symbian/api/display/window_surface.h"
 #ifdef SYMBIAN_SDL_GPU
+#include <EGL/egl.h>
+
 #include "symbian/api/display/gles_window_context.h"
 #endif
 #ifdef SYMBIAN_SDL3_APP
@@ -531,6 +533,22 @@ class VideoOwner final {
 #endif
   }
 
+  // An EGL surface keeps the shape the window had when it was created.
+  void RefreshGlSurface() {
+    if (!gpu_context_ || eglGetCurrentContext() == EGL_NO_CONTEXT) {
+      return;
+    }
+    const WindowSize native = surface_->size();
+    const auto size = gpu_context_->SurfaceSize();
+    if (size.ok() && size->width == native.width &&
+        size->height == native.height) {
+      return;
+    }
+    if (GlStatus(gpu_context_->RefreshSurface())) {
+      ConfigurePresenter();
+    }
+  }
+
   void ConfigurePresenter() {
     if (!gpu_context_ || window_ == nullptr) {
       return;
@@ -573,6 +591,9 @@ class VideoOwner final {
 
 #ifdef SYMBIAN_SDL3_APP
   void DisplayChanged() {
+#ifdef SYMBIAN_SDL_GPU
+    RefreshGlSurface();
+#endif
     const WindowSize size = LogicalSize();
     if (size.width != window_->w || size.height != window_->h) {
       SDL_SendWindowEvent(window_, SDL_EVENT_WINDOW_RESIZED, size.width,
