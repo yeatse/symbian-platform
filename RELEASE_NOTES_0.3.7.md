@@ -12,5 +12,7 @@ images built with previous SDKs. EKA1 images and custom DLL imports are
 unchanged.
 
 Rebuild applications with the updated converter and repackage them. The fix
-does not supply APIs missing from older firmware. Compatibility was checked
+does not supply APIs missing from older firmware.
+
+**Coverage remains incomplete.** Compatibility was checked
 statically against firmware images. No physical device was tested.
