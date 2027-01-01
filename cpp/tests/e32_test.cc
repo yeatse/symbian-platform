@@ -290,6 +290,69 @@ TEST(E32Test, PreservesDllBlocksAndSparseOrdinals) {
   EXPECT_EQ(parsed->at(1).slots.at(0).code_offset, 20);
 }
 
+TEST(E32Test, VersionsPlatformImportsWithoutChangingProxyNamesOrAddends) {
+  const std::vector<ImportBlock> blocks{
+      {"Drtaeabi.dll", {{16, 128, 8}}}, {"euser.dll", {{20, 912}}},
+      {"libc.dll", {{24, 1}}},          {"libegl.dll", {{28, 2}}},
+      {"libglib.dll", {{32, 3}}},       {"libpthread.dll", {{36, 4}}},
+      {"myapp.dll", {{40, 5}}},         {"qtcore.dll", {{44, 6}}},
+      {"ws32.dll", {{48, 598}}}};
+  const std::vector<std::string> names{"Drtaeabi{000a0000}.dll",
+                                       "euser{000a0000}.dll",
+                                       "libc{00010000}.dll",
+                                       "libegl{000a0000}.dll",
+                                       "libglib{00020000}.dll",
+                                       "libpthread{00010000}.dll",
+                                       "myapp.dll",
+                                       "qtcore{00040000}.dll",
+                                       "ws32{000a0000}.dll"};
+  const auto section = internal::EncodeImports(blocks);
+  std::string code(52, '\0');
+  for (size_t i = 0; i < blocks.size(); ++i) {
+    const auto& slot = blocks[i].slots.front();
+    Put32(code, slot.code_offset, slot.ordinal | (slot.addend << 16));
+    const auto offset = Read32(section, 4 + i * 12);
+    ASSERT_LT(offset, section.size());
+    EXPECT_EQ(section.substr(offset, section.find('\0', offset) - offset),
+              names.at(i));
+  }
+  const auto parsed = internal::DecodeImports(section, code, 9);
+  ASSERT_TRUE(parsed.ok()) << parsed.status();
+  for (size_t i = 0; i < blocks.size(); ++i) {
+    EXPECT_EQ(parsed->at(i).dll, blocks[i].dll);
+  }
+  EXPECT_EQ(parsed->front().slots.front().ordinal, 128);
+  EXPECT_EQ(parsed->front().slots.front().addend, 8);
+  EXPECT_EQ(internal::EncodeImports(*parsed), section);
+}
+
+TEST(E32Test, PreservesBareEka1AndEarlierEka2Imports) {
+  // A PE ordinal of 16 is also a valid ELF import slot offset.
+  const auto section = internal::EncodePeImports({{"euser.dll", {{16, 16}}}});
+  EXPECT_EQ(section.substr(Read32(section, 4), 9), "euser.dll");
+  std::string code(24, '\0');
+  Put32(code, 16, 16);
+  EXPECT_TRUE(internal::DecodePeImports(section, code, 16, 1).ok());
+  EXPECT_TRUE(internal::DecodeImports(section, code, 1).ok());
+  const auto versioned = internal::EncodeImports({{"euser.dll", {{16, 16}}}});
+  EXPECT_FALSE(internal::DecodePeImports(versioned, code, 16, 1).ok());
+}
+
+TEST(E32Test, RejectsInvalidVersionsAndDuplicateDllIdentities) {
+  std::string code(24, '\0');
+  Put32(code, 16, 123);
+  Put32(code, 20, 124);
+  for (const auto name :
+       {"euser{00010000}.dll", "euser{000a000g}.dll", "euser{000a}.dll",
+        "mine{000a0000}.dll", "../euser{000a0000}.dll"}) {
+    const auto section = internal::EncodeImports({{name, {{16, 123}}}});
+    EXPECT_FALSE(internal::DecodeImports(section, code, 1).ok()) << name;
+  }
+  const auto section = internal::EncodePeImports(
+      {{"euser.dll", {{16, 16}}}, {"euser{000a0000}.dll", {{20, 20}}}});
+  EXPECT_FALSE(internal::DecodeImports(section, code, 2).ok());
+}
+
 TEST(E32Test, RejectsImportSectionTruncationsAndBadPointers) {
   std::string code(32, '\0');
   Put32(code, 16, 641);

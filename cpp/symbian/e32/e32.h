@@ -17,6 +17,7 @@ struct ImportSlot {
 };
 
 struct ImportBlock {
+  // Plain proxy identity, without the module version in the E32 image.
   std::string dll;
   std::vector<ImportSlot> slots;
 };
@@ -96,7 +97,8 @@ absl::StatusOr<std::string> ConvertEka1Executable(
 // one RX load containing GOT/PLT and dynamic metadata; optional bounded RW
 // data/BSS as above. Bounded constructor arrays require the SDK startup;
 // TLS and general DLL unload/lifetime are not established by conversion.
-// Link with --emit-relocs and the import layout; all imports have zero addends.
+// Link with --emit-relocs and the import layout. Known EKA2 platform DLLs
+// carry a module version in the image. Object imports retain their addends.
 absl::StatusOr<std::string> ConvertImportedExecutable(
     std::string_view elf, const std::vector<std::string>& proxies,
     uint32_t uid3, uint32_t capabilities = 0, ProcessMemory memory = {});

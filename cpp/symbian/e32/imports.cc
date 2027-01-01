@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <absl/status/status_macros.h>
@@ -623,7 +624,99 @@ absl::Status CheckImportCall(std::string_view elf, const Segment& code,
   return absl::OkStatus();
 }
 
-std::string EncodeImports(const std::vector<ImportBlock>& imports) {
+namespace {
+
+// Baseline module majors of SDK proxies present on the C7, X7 and 808.
+// Use the earliest common ABI request for libraries that changed major in
+// later firmware. Leave unverified and application DLLs alone.
+std::string_view ModuleVersion(std::string_view stem) {
+  // clang-format off
+  static constexpr std::string_view kMajor1[] = {
+      "libc", "libdl", "libm", "libpthread", "qtbearer", "qtcontacts",
+      "qtlocation", "qtmessaging", "qtmultimediakit", "qtpublishsubscribe",
+      "qtsensors", "qtserviceframework", "qtsysteminfo", "qtversit",
+  };
+  static constexpr std::string_view kMajor2[] = {
+      "libglib", "libgobject", "libgthread",
+  };
+  static constexpr std::string_view kMajor4[] = {
+      "qtcore", "qtdeclarative", "qtgui", "qtmultimedia", "qtnetwork",
+      "qtopengl", "qtopenvg", "qtscript", "qtsql", "qtsvg", "qttest",
+      "qtwebkit", "qtxml", "qtxmlpatterns",
+  };
+  static constexpr std::string_view kMajor10[] = {
+      "abclient", "aknhlist", "aknicon", "akninputlanguage", "aknnotify",
+      "aknpictograph", "apgrfx", "apmime", "apparc", "asn1",
+      "audioequalizereffect", "audioequalizerutility", "avkon", "bafl",
+      "bassboosteffect", "bifu", "bioc", "biodb", "bitgdi", "bitmaptransforms",
+      "biut", "bluetooth", "bmpanim", "btdevice", "btextnotifiers",
+      "btmanclient", "c32", "caf", "cafutils", "caleninterimutils2",
+      "calinterimapi", "ccon", "cenrepnotifhandler", "centralrepository",
+      "certstore", "charconv", "clock", "cmmanager", "commdb", "commondialogs",
+      "commonengine", "commonui", "commsdat", "conarc", "cone", "connmon",
+      "contentlistingframework", "cryptography", "cryptospi", "ctframework",
+      "devvideo", "directorylocalizer", "distanceattenuationeffect",
+      "dopplerbase", "downloadmgr", "downloadmgruilib", "drmaudioplayutility",
+      "drtaeabi", "ecam", "ecom", "edbms", "effectbase", "efsrv", "eikcdlg",
+      "eikcoctl", "eikcore", "eikctl", "eikdlg", "environmentalreverbeffect",
+      "environmentalreverbutility", "eposlandmarks", "eposlmdbmanlib",
+      "eposlmmultidbsearch", "eposlmsearchlib", "esock", "estlib", "estor",
+      "etel3rdparty", "etext", "euser", "exifutility", "extendedconnpref",
+      "favouritesengine", "fbscli", "featdiscovery", "field", "fntstr",
+      "fontutils", "form", "gdi", "gifscaler", "grid", "hal", "hash", "http",
+      "httpservice", "hwrmhapticsclient", "hwrmlightclient", "hwrmpowerclient",
+      "hwrmvibraclient", "imageconversion", "imagedisplay", "imageprocessor",
+      "imagetransform", "inetprotutil", "ineturilist", "inhook6", "insock",
+      "irtranp", "lbs", "lbt", "libegl", "libglesv1_cm", "libglesv2",
+      "libopenvg", "libopenvgu", "librt", "libz", "linebreak",
+      "listenerdopplereffect", "listenerlocationeffect",
+      "listenerorientationeffect", "locationbase", "loudnesseffect",
+      "mediaclient", "mediaclientaudio", "mediaclientaudioinputstream",
+      "mediaclientaudiostream", "mediaclientimage", "mediaclientutility",
+      "mediaclientvideo", "midiclient", "mmfcontrollerframework",
+      "mmfdevsound", "mmfformatbaseclasses", "mmfserverbaseclasses",
+      "mmfstandardcustomcommands", "msgs", "mtur", "netmeta", "npdlib",
+      "orientationbase", "palette", "panorama", "platformver", "ptiengine",
+      "punycodeconverter", "random", "remconcoreapi", "remconextapi1",
+      "remconinterfacebase", "remcontypes", "roomleveleffect", "satinfo",
+      "schsend", "sdpagent", "sdpcodec", "sdpdatabase", "sendas2",
+      "sensordatacompensator", "sensrvclient", "servicehandler", "sipclient",
+      "sipcodec", "sipprofile", "sipprofilecli", "sourcedopplereffect",
+      "sourcelocationeffect", "sourceorientationeffect",
+      "speechrecognitioncustomcommands", "speechrecognitiondata",
+      "speechrecognitionutility", "sqldb", "stereowideningeffect",
+      "stereowideningutility", "timezonelocalization", "vcal", "vcard",
+      "versit", "wapmsgcli", "wappushutils", "ws32", "x500", "x509", "xmldom",
+      "xmlengine", "xmlenginedom", "xmlengineserializer", "xmlengineutils",
+      "xmlframework", "xmlparser",
+  };
+  // clang-format on
+  static_assert(std::ranges::is_sorted(kMajor1));
+  static_assert(std::ranges::is_sorted(kMajor2));
+  static_assert(std::ranges::is_sorted(kMajor4));
+  static_assert(std::ranges::is_sorted(kMajor10));
+  const auto key = absl::AsciiStrToLower(stem);
+  if (std::ranges::binary_search(kMajor10, key)) {
+    return "{000a0000}";
+  }
+  if (std::ranges::binary_search(kMajor1, key)) {
+    return "{00010000}";
+  }
+  if (std::ranges::binary_search(kMajor2, key)) {
+    return "{00020000}";
+  }
+  if (std::ranges::binary_search(kMajor4, key)) {
+    return "{00040000}";
+  }
+  return {};
+}
+
+// Bare EKA2 names request 0.0. Older loaders then check imports against a
+// newer major and mistake an ELF address adjustment for part of the ordinal.
+// Decorate only the wire name. ELF proxy identities and block ordering use
+// plain basenames, as do EKA1 PE imports.
+std::string EncodeSection(const std::vector<ImportBlock>& imports,
+                          bool versioned) {
   size_t size = 4;
   for (const auto& block : imports) {
     size += 8 + 4 * block.slots.size();
@@ -638,12 +731,23 @@ std::string EncodeImports(const std::vector<ImportBlock>& imports) {
       Put32(bytes, p, slot.code_offset);
       p += 4;
     }
-    bytes.append(block.dll);
+    if (versioned && block.dll.ends_with(".dll")) {
+      const std::string_view stem(block.dll.data(), block.dll.size() - 4);
+      bytes.append(stem).append(ModuleVersion(stem)).append(".dll");
+    } else {
+      bytes.append(block.dll);
+    }
     bytes.push_back('\0');
   }
   bytes.append((4 - bytes.size() % 4) % 4, '\0');
   Put32(bytes, 0, static_cast<uint32_t>(bytes.size()));
   return bytes;
+}
+
+}  // namespace
+
+std::string EncodeImports(const std::vector<ImportBlock>& imports) {
+  return EncodeSection(imports, true);
 }
 
 absl::StatusOr<std::vector<ImportBlock>> DecodeImports(std::string_view section,
@@ -660,16 +764,14 @@ absl::StatusOr<std::vector<ImportBlock>> DecodeImports(std::string_view section,
     if (!Within(section.size(), p, 8)) {
       return absl::DataLossError("Truncated E32 import block");
     }
-    const auto dll = StringAt(section, Read32(section, p));
-    ABSL_RETURN_IF_ERROR(dll.status());
+    ABSL_ASSIGN_OR_RETURN(auto dll, StringAt(section, Read32(section, p)));
     const uint32_t slots = Read32(section, p + 4);
     p += 8;
-    if (!DllName(*dll) || (!blocks.empty() && *dll <= blocks.back().dll) ||
-        slots == 0 || slots > 1024 ||
+    if (slots == 0 || slots > 1024 ||
         !Within(section.size(), p, static_cast<size_t>(slots) * 4)) {
       return absl::DataLossError("Invalid E32 import block name/count");
     }
-    ImportBlock block{.dll = *dll, .slots = {}};
+    ImportBlock block{.dll = std::move(dll), .slots = {}};
     for (size_t j = 0; j < slots; ++j, p += 4) {
       const uint32_t offset = Read32(section, p);
       if (offset < 16 || offset % 4 || !Within(code.size(), offset, 4) ||
@@ -688,8 +790,27 @@ absl::StatusOr<std::vector<ImportBlock>> DecodeImports(std::string_view section,
     }
     blocks.push_back(std::move(block));
   }
-  if (EncodeImports(blocks) != section) {
+  // Verify offsets, padding and the original strings before exposing the
+  // same plain DLL identities as the proxies and earlier SDKs.
+  if (EncodeSection(blocks, false) != section) {
     return absl::DataLossError("Noncanonical E32 import section");
+  }
+  std::string_view previous;
+  for (auto& block : blocks) {
+    auto& dll = block.dll;
+    if (const auto start = dll.find('{'); start != std::string::npos) {
+      const std::string_view name(dll);
+      const auto version = ModuleVersion(name.substr(0, start));
+      if (version.empty() ||
+          name.substr(start) != absl::StrCat(version, ".dll")) {
+        return absl::DataLossError("Invalid E32 import version");
+      }
+      dll.erase(start, version.size());
+    }
+    if (!DllName(dll) || dll <= previous) {
+      return absl::DataLossError("Invalid E32 import name or order");
+    }
+    previous = dll;
   }
   return blocks;
 }
@@ -701,7 +822,7 @@ std::string EncodePeImports(const std::vector<ImportBlock>& imports) {
       slot.code_offset = slot.ordinal;
     }
   }
-  return EncodeImports(words);
+  return EncodeSection(words, false);
 }
 
 absl::StatusOr<std::vector<ImportBlock>> DecodePeImports(

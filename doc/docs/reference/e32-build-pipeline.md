@@ -25,6 +25,13 @@ import proxy, assembly entry or linker script is needed. The current startup
 passes one synthetic program name in `argv`; command-line decoding is not
 provided yet.
 
+The EKA2 converter writes known platform DLLs with their baseline module
+version, for example `drtaeabi{000a0000}.dll` and `libc{00010000}.dll`.
+This avoids an import check on older phones that can reject valid C++ data
+imports. The linker and `symbian inspect` still use plain DLL names. Custom DLLs
+and EKA1 PE imports keep their plain names in the image. An application must
+still use ordinals present on its target firmware.
+
 The converter writes the process security header too. Declare
 `capabilities = ["NetworkServices"]` in `[project]` only when the application
 needs guest network sockets. See [project configuration](project-configuration.md).
